@@ -111,6 +111,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
     }
     fs.writeFileSync(path.join(cwd, ".omo/omo.json"), JSON.stringify({
       agents: {
+        explore: { model: "coordination-inspect/offline" },
         oracle: { description: "Isolated readonly oracle fixture", prompt: "Return the native result.",
           model: "coordination-inspect/offline", tools: { edit: false, write: false, bash: false } },
         "inspect-worker": { description: "Owned inspection worker", prompt: "Return the native result.",

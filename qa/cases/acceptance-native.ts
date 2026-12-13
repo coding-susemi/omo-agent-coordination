@@ -117,7 +117,7 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
         default_concurrency: 6, global_concurrency: 6, host_shard_prewarm: "off", process_runner: "child-process" },
     });
     const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
-    const theme = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const theme = globalThis as unknown as Record<symbol, unknown>;
     sdk.initTheme("dark");
     const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-IFULCQ74.js").href);
     const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
@@ -203,7 +203,7 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
         emitted.push({ ...spec, result: event.result, isError: event.isError, session_id: runtime.sessionId });
         if (name.startsWith("coordination_")) for (const width of [32, 80]) {
           const definition = state.tools.find((tool: any) => tool.name === name);
-          const lines = definition.renderResult(event.result, { expanded: true, isPartial: false }, theme.theme).render(width);
+          const lines = definition.renderResult(event.result, { expanded: true, isPartial: false }, theme[Symbol.for("@earendil-works/pi-coding-agent:theme")]).render(width);
           assert(lines.length && lines.every((line: string) => sdk.visibleWidth(line) <= width));
           const frame = path.join(liveEvidence, "raw-frames", `${path.basename(sandbox)}-${id}-${width}.ansi.txt`);
           fs.mkdirSync(path.dirname(frame), { recursive: true }); fs.writeFileSync(frame, lines.join("\n") + "\n");

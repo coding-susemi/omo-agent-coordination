@@ -35,8 +35,8 @@ export function liveHashes(): Record<string, string> {
   }
   return Object.fromEntries(files.sort().map((file) => [file, sha256(path.join(product, file))]));
 }
-const modules = () => Object.fromEntries([bundle, senpi + "/dist/core/agent-session.js",
-  senpi + "/dist/core/model-runtime.js"].map((file) => [file, sha256(file)]));
+const modules = () => Object.fromEntries([bundle, senpi + "/dist/bundle/chunks/chunk-OHI4BNSU.js",
+  senpi + "/dist/bundle/index.js"].map((file) => [file, sha256(file)]));
 async function bounded<T>(pending: Promise<T>, label: string, ms = 30_000): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   try {
@@ -254,9 +254,9 @@ async function nativeCase(name: CaseName, sandbox: string, artifact: string) {
       task: { state_dir: path.join(sandbox, "senpi-task"), default_execution_mode: "in-process",
         default_concurrency: 4, global_concurrency: 4, host_shard_prewarm: "off" },
     });
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-IFULCQ74.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
       noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
       settingsManager: sdk.SettingsManager.inMemory({ packages, retry: { enabled: false }, sessionTitle: { enabled: false } }) });
@@ -265,8 +265,8 @@ async function nativeCase(name: CaseName, sandbox: string, artifact: string) {
     const auth = AuthStorage.inMemory();
     let registry: any;
     if (name === "collaboration-preview") {
-      const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/core/model-runtime.js").href);
-      const { InMemoryCodingAgentModelsStore } = await import(pathToFileURL(senpi + "/dist/core/models-store.js").href);
+      const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+      const { InMemoryCodingAgentModelsStore } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-4VDXGDDW.js").href);
       const modelsStore = new InMemoryCodingAgentModelsStore();
       const profile = realModelProfile;
       for (const [provider, entry] of Object.entries(JSON.parse(fs.readFileSync(profile + "/models-store.json", "utf8")))) {

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 // Adapter builds are confined to a disposable attempt root. Source pins and stock bytes
 // live with the repository, so a vanished .omo evidence attempt cannot block a rebase.
 export const attempt = process.env.COORD_ADAPTER_ATTEMPT ?? path.join(os.tmpdir(), "piomo-coord-adapter-attempt");
-fs.mkdirSync(attempt, { recursive: true });
+if (!fs.existsSync(attempt)) fs.mkdirSync(attempt, { recursive: true });
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pinsDir = path.join(here, "qa", "fixtures", "pins");
 export const bundle = process.env.COORD_STOCK_BUNDLE ?? "C:/Users/USER/.omo-stable-500/staging/memory-rollback-5.1.107-r1/package/coordination-stock-51107/omo-task.js";
@@ -436,6 +436,11 @@ export const DELTA_5181 = Object.freeze([
 
 export const BASELINE_51107 = "03304163ea786c9ca0313db7dc47e8a7ef51ab82d8917e09ca0c1152aee079b1";
 export const DELTA_51107 = Object.freeze([
+  {
+    seam: "R6: carry owner policy to the spec cloned by native admission",
+    before: "async start(e){return this.#xe.run(e,void 0,e=>this.#qe(e),e.resumeCredential)}",
+    after: `async start(e){return this.#xe.run(e,void 0,t=>{let n=${key}.reviewExecutions,r=n.get(e);if(r?.deref()===this){n.delete(e);n.set(t,r)}return this.#qe(t)},e.resumeCredential)}`,
+  },
   {
     seam: "R6: consume an owner-registered execution policy inside the original native launch",
     before: "async#Le(e,t,n,r){e.admission?.assertOpen();let i=t.maxDepth??this.#Y.config.max_depth,",

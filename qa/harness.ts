@@ -41,9 +41,7 @@ function observeSandbox(sandbox: string, bus: EventEmitter) {
   const operations: Json[] = [];
   const originals = {
     writeFileSync: fs.writeFileSync, renameSync: fs.renameSync,
-    openSync: fs.openSync, writeSync: fs.writeSync,
   };
-  const logFds = new Map<number, string>();
   const renameAttempts = new Map<string, number>();
   const taskPath = (file: unknown): file is string => typeof file === "string" &&
     inside(sandbox, file) && /[\\/]tasks[\\/]st_[a-z0-9]+\.json(?:\.\d+\.[a-f0-9]+\.tmp)?$/i.test(file);
@@ -93,28 +91,11 @@ function observeSandbox(sandbox: string, bus: EventEmitter) {
       bus.emit("record-rename", operation);
       return result;
     } catch (error) {
+      bus.emit("rename-error", { ...operation, code: (error as NodeJS.ErrnoException).code });
       operations.push({ ...operation, error: String(error), code: (error as NodeJS.ErrnoException).code });
       throw error;
     }
   }) as typeof fs.renameSync;
-  fs.openSync = ((...args: Parameters<typeof fs.openSync>) => {
-    const fd = Reflect.apply(originals.openSync, fs, args);
-    if (typeof args[0] === "string" && inside(sandbox, args[0]) && /[\\/]logs[\\/].*\.jsonl$/.test(args[0])) {
-      logFds.set(fd, args[0]);
-    }
-    return fd;
-  }) as typeof fs.openSync;
-  fs.writeSync = ((...args: Parameters<typeof fs.writeSync>) => {
-    const result = Reflect.apply(originals.writeSync, fs, args);
-    if (logFds.has(args[0])) {
-      const text = typeof args[1] === "string" ? args[1] : Buffer.from(args[1]).toString();
-      for (const line of text.trim().split("\n")) {
-        const event = parsed(line);
-        bus.emit("native-event", { ...event, task_id: path.basename(logFds.get(args[0])!, ".jsonl") });
-      }
-    }
-    return result;
-  }) as typeof fs.writeSync;
   syncBuiltinESMExports();
   return { operations, restore() { Object.assign(fs, originals); syncBuiltinESMExports(); } };
 }
@@ -391,6 +372,14 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
           },
         });
         report.reader_ready = await ready;
+        // A synchronous retry blocks event-loop delivery, so release on the real sharing violation.
+        bus.on("rename-error", (op) => {
+          if (path.resolve(op.path) === path.resolve(stateDir, "tasks", taskId + ".json") && op.status === "completed" &&
+              op.epoch === 1 && ["EPERM", "EBUSY"].includes(op.code) && reader?.stdin?.writable) {
+            report.terminal_attempt = op;
+            reader.stdin.end("RELEASE\n");
+          }
+        });
       }
       if (releaseCase) {
         const released = waitFor(bus, "record-rename", (operation) =>
@@ -405,11 +394,10 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       if (schedule !== "early") {
         assert.equal(running.status, "running", "SETUP_REVIVAL_NOT_RUNNING");
         const companionTerminal = siblingId === undefined ? undefined : terminal(0, siblingId);
-        const terminalAttempt = readerCase ? waitFor(bus, "native-event", (event) =>
-          event.task_id === taskId && (event.payload as Json | undefined)?.status === "completed") : undefined;
+        const published = readerCase ? terminal(1, taskId) : undefined;
         bus.emit(`release-${runNumber}`);
         if (siblingId !== undefined) bus.emit("release-1");
-        if (terminalAttempt !== undefined) report.terminal_attempt = await terminalAttempt;
+        if (published) await published;
         if (companionTerminal !== undefined) await companionTerminal;
       }
       if (nextTerminal !== undefined) await nextTerminal;
@@ -429,7 +417,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       if (readerCase) {
         report.retry_observation = observations.operations.filter((operation) =>
           operation.op === "rename" && operation.epoch === 1 && operation.status === "completed");
-        reader!.stdin!.end("RELEASE\n");
+        assert(report.terminal_attempt, "READER_DID_NOT_BLOCK_PUBLICATION");
         report.reader_exit = await readerDone;
         reader = undefined;
         readerDone = undefined;

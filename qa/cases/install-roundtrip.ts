@@ -19,6 +19,9 @@ export function installationFixture() {
   }, null, 3) + "\r\n");
   fs.writeFileSync(path.join(agentDir, "settings.json"), settings);
   fs.mkdirSync(path.join(agentDir, "tasks"));
+  // Senpi initializes this migration marker on its first loader run.
+  fs.mkdirSync(path.join(agentDir, "logs"));
+  fs.writeFileSync(path.join(agentDir, "logs", ".fallback-log-v2"), "");
   fs.writeFileSync(path.join(agentDir, "tasks", "unrelated.json"), '{"sentinel":"not mod-owned"}\n');
   return { directory, agentDir, target, settings, original: sha256(target) };
 }

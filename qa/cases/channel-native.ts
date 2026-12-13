@@ -198,7 +198,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
       const provider = mode === "in-process" && label !== "denied"
         ? event(bus, "provider-start", (data) => data.label === label) : undefined;
       mainLabels.push(label);
-      const launched = await execute("task", { subagent_type: role, model: "coordination-channel/offline",
+      const launched = await execute("task", { subagent_type: role,
         execution_mode: mode, prompt: `CHANNEL_FIXTURE_CHILD:${label} Return the isolated result.`,
         description: `Owned channel ${label}`, run_in_background: true });
       const id = launched.details?.task_id;
@@ -235,7 +235,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
     const oneShotAdmission = async () => {
       const countKey = Symbol.for("coordination.channel.qa.provider-count");
       const before = global[countKey];
-      const denied = await execute("task", { subagent_type: "plan-reviewer", model: "coordination-channel/offline",
+      const denied = await execute("task", { subagent_type: "plan-reviewer",
         prompt: "CHANNEL_FIXTURE_CHILD:denied", description: "Verify native one-shot admission",
         run_in_background: true });
       assert.equal(denied.details.status, "denied");
