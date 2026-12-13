@@ -23,7 +23,7 @@ export async function commandReceipt(argv, timeoutMs = 120_000) {
     argv, cwd: product, started_at: new Date().toISOString(), finished_at: null,
     exit_code: null, timeout_ms: timeoutMs, fixture_identity: path.relative(product, taskEvidence),
     source_sha256: hashes(), module_sha256: {
-      [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js"),
+      [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js"),
     }, raw_output_path: outputPath, status: "running",
   };
   const resolved = argv[0] === "bun" ? ["C:/Users/USER/.bun/bin/bun.exe", ...argv.slice(1)] :

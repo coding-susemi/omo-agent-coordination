@@ -125,9 +125,9 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
       task: { state_dir: path.join(sandbox, "senpi-task"), default_execution_mode: "in-process",
         process_runner: "child-process", host_shard_prewarm: "off", default_concurrency: 4, global_concurrency: 4 },
     }));
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
       noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
       settingsManager: sdk.SettingsManager.inMemory({ packages }) });

@@ -92,7 +92,7 @@ async function nativeCase(name: QuestionCase, sandbox: string, artifact: string)
   global[Symbol.for("coordination.question.qa.counts")] = counts;
   const sessions: any[] = [], clients: CoordinationClient[] = [], labels: string[] = [];
   const report: Json = { case: name, sandbox, source_sha256: questionHashes(),
-    module_sha256_before: { [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js") },
+    module_sha256_before: { [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js") },
     started_at: new Date().toISOString(), repair_enabled: false, passed: false };
   let manifest: ReturnType<typeof buildAdapter> | undefined, state: any;
   let modelConfig: ReturnType<typeof disposableModelConfig> | undefined;
@@ -118,9 +118,9 @@ async function nativeCase(name: QuestionCase, sandbox: string, artifact: string)
       task: { state_dir: path.join(sandbox, "senpi-task"), default_execution_mode: "in-process",
         default_concurrency: 8, global_concurrency: 8, host_shard_prewarm: "off", process_runner: "child-process" },
     }));
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-IFULCQ74.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
       noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
       settingsManager: sdk.SettingsManager.inMemory({ packages, retry: { enabled: false }, sessionTitle: { enabled: false } }) });
@@ -129,8 +129,8 @@ async function nativeCase(name: QuestionCase, sandbox: string, artifact: string)
     const auth = AuthStorage.inMemory();
     const realModel = name === "max-reasoning-nonce" || name === "deep-ask-long" ||
       name === "question-model-inventory" || name === "codex-quick-live";
-    const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/core/model-runtime.js").href);
-    const { InMemoryCodingAgentModelsStore } = await import(pathToFileURL(senpi + "/dist/core/models-store.js").href);
+    const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { InMemoryCodingAgentModelsStore } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-4VDXGDDW.js").href);
     const modelsStore = new InMemoryCodingAgentModelsStore();
     const nativeCatalog = "C:/Users/USER/.omo-stable-500/home/.omo/agent/models-store.json";
     if (realModel && fs.existsSync(nativeCatalog)) {
@@ -174,7 +174,7 @@ async function nativeCase(name: QuestionCase, sandbox: string, artifact: string)
     const launch = async (label: string, role = "question-worker") => {
       const started = event(bus, "main-latch", (data) => data.label === label);
       labels.push(label);
-      const result = await execute("task", { subagent_type: role, model: "coordination-question/offline",
+      const result = await execute("task", { subagent_type: role,
         prompt: `QUESTION_NATIVE_CHILD:${label}`, description: `Owned question ${label}`, run_in_background: true });
       const id = result.details?.task_id;
       assert(id, JSON.stringify(result));

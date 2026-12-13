@@ -7,8 +7,12 @@ import type { NativeReplayCarrier, SettlementReceipt, SettlementRecord } from ".
 const CARRIER = Symbol.for("omo.agent-coordination.native.v1");
 const BARREL = Symbol.for("omo.senpi-task.senpiBarrel");
 const BASELINES = new Set([
+  "03304163ea786c9ca0313db7dc47e8a7ef51ab82d8917e09ca0c1152aee079b1",
   "36d98c7ab3cc07349b60adc8bc7365a85e7573653ebab574d0114c2571d53dcd",
   "d41bc807b6f91768db84b7f8f76092107aebf9934888cc749174d88a1c00ac6b",
+  "7dd7ef34e5aed5589ea289826e69b7c6bdde3f02c4164576f758a95d3d3e6872",
+  "34ddbb1488aa72190d416096ef0763895c195d39b8da4cea6c12199d076d87ad",
+  "680aa799cfbc4adee798d3c280d8efe846a30eb9ab0313d8e8af7617126ac481",
 ]);
 const normalize = (id: string) => id.replace(/^senpi:/, "");
 type RefusalReason = "unsupported_runtime" | "connection_failed" | "scope_denied" |

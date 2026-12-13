@@ -113,9 +113,9 @@ async function nativeCase(order: string, agentDir: string, target: string, artif
   global[Symbol.for("coordination.question.qa.bus")] = bus;
   const counts = { main: 0, side: 0, payloads: [], main_tools: {} };
   global[Symbol.for("coordination.question.qa.counts")] = counts;
-  const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-  const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-  const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+  const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+  const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+  const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
   const nativeBind = sdk.AgentSession.prototype.bindExtensions;
   let priorCalls = 0;
   const prior = async function (this: any, ...args: any[]) {
@@ -168,7 +168,7 @@ async function nativeCase(order: string, agentDir: string, target: string, artif
         completed.set(record.task_id, record); bus.emit("terminal", record);
       }
     });
-    const launched = await execute("task", { subagent_type: "explore", model: "coordination-question/offline",
+    const launched = await execute("task", { subagent_type: "explore",
       prompt: "QUESTION_NATIVE_CHILD:coexist", description: "Owned coexistence latch", run_in_background: true });
     const id = launched.details?.task_id; assert(id, JSON.stringify(launched));
     await mainStarted;
@@ -189,7 +189,7 @@ async function nativeCase(order: string, agentDir: string, target: string, artif
     await child.sendCustomMessage({ customType: "foreign-mod-note", content: "foreign queued message",
       display: false, details: { owner: "not-coordination" } }, { deliverAs: "nextTurn", triggerTurn: false });
     assert(child._pendingNextTurnMessages.some((message: any) => message.customType === "omo-agent-coordination-peer-v1"));
-    const themeModule = await import(pathToFileURL(senpi + "/dist/modes/interactive/theme/theme.js").href);
+    const themeModule = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     sdk.initTheme("dark");
     fs.mkdirSync(path.join(task9, "frames"), { recursive: true });
     for (const width of [32, 80]) for (const [name, result] of [["inspect", inspect], ["answer", answer], ["notify", note]] as const) {

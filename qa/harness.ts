@@ -170,7 +170,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
         ...(closest ? { state_dir: stateDir } : {}) },
     }));
 
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     type CapturedSession = { sessionId: string; readonly _disposed?: boolean;
       extensionRunner?: { hasHandlers(event: string): boolean; emit(event: unknown): Promise<unknown> };
       getLastAssistantText(): string | undefined;
@@ -244,8 +244,8 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       fallback.installSettingsGuard(sdk.SettingsManager);
       report.installed_mods = { [retryPath]: sha256(retryPath), [fallbackPath]: sha256(fallbackPath) };
     }
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const { AssistantMessageEventStream } = await import(pathToFileURL(
       "C:/Users/USER/.bun/install/global/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js").href);
     const registry = ModelRegistry.inMemory(AuthStorage.inMemory());
@@ -321,7 +321,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
     await dispatch("session_start", { type: "session_start" });
     const call = async (name: string, args: Json) => tools.get(name)!.execute(randomUUID(), args, undefined, undefined, ctx);
     const firstProvider = waitFor(bus, "provider-start", (data) => data.n === 0);
-    const started = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+    const started = await call("task", { subagent_type: "explore",
       prompt: "Return the offline fixture result.", description: "Isolated baseline", run_in_background: true });
     report.spawn = started;
     await firstProvider;
@@ -343,7 +343,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
     assert.equal(baseline.notification.notified_epoch, 0, "BASELINE_NOTIFICATION_EPOCH_MISMATCH");
     assert.equal(baseline.final_response, "native-result-0");
     report.native_barrel = {
-      path: senpi + "/dist/index.js",
+      path: senpi + "/dist/bundle/index.js",
       same_namespace: (globalThis as unknown as Record<symbol, { module?: unknown }>)[
         Symbol.for("omo.senpi-task.senpiBarrel")]?.module === sdk,
     };
@@ -352,7 +352,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       let siblingId: string | undefined;
       if (closest) {
         const siblingProvider = waitFor(bus, "provider-start", (data) => data.n === 1);
-        const sibling = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+        const sibling = await call("task", { subagent_type: "explore",
           prompt: "Return the companion fixture result.", description: "R2 companion", run_in_background: true });
         await siblingProvider;
         siblingId = (sibling as { details: { task_id: string } }).details.task_id;
@@ -444,9 +444,9 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
         await dispatch("agent_end", { type: "agent_end" });
         const laneProvider = waitFor(bus, "provider-start", (data) => data.n === 3);
         const secondLaneProvider = waitFor(bus, "provider-start", (data) => data.n === 4);
-        const lane = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+        const lane = await call("task", { subagent_type: "explore",
           prompt: "Return the lane control.", description: "R2 lane control", run_in_background: true });
-        const secondLane = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+        const secondLane = await call("task", { subagent_type: "explore",
           prompt: "Return the second lane control.", description: "R2 second lane control", run_in_background: true });
         await laneProvider;
         await secondLaneProvider;
@@ -464,7 +464,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
     } else {
       // A second child must actually start under global_concurrency:1 after epoch0 releases its lane.
       const capacityProvider = waitFor(bus, "provider-start", (data) => data.n === 1);
-      const next = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+      const next = await call("task", { subagent_type: "explore",
         prompt: "Return the lane reuse result.", description: "Native capacity control", run_in_background: true });
       report.capacity_spawn = next;
       await capacityProvider;

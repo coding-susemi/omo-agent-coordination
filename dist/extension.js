@@ -4,8 +4,16 @@ var __require = /* @__PURE__ */ createRequire(import.meta.url);
 // src/runtime-capture.ts
 import { createHash, randomUUID } from "node:crypto";
 var HOOKS = Symbol.for("omo.agent-coordination.capture-hooks.v1");
-var SUPPORTED_SENPI = new Set(["2026.10.19", "2026.10.19-2"]);
+var SUPPORTED_SENPI = new Set(["2026.10.19", "2026.10.19-2", "2026.10.21-3", "2026.10.25-2", "2026.11.2-3", "2026.11.19-5", "2026.12.11"]);
 var supportedVersion = (version) => version !== undefined && SUPPORTED_SENPI.has(version);
+function branchContains(manager, id) {
+  const match = (entry) => entry.id === id;
+  const has = Reflect.get(manager, "hasBranchEntry");
+  if (typeof has === "function")
+    return has.call(manager, match);
+  const entries = Reflect.apply(Reflect.get(manager, "getBranch"), manager, []);
+  return Array.isArray(entries) && entries.some(match);
+}
 var global = globalThis;
 var hooks = global[HOOKS] ??= new WeakMap;
 var BOUND_RUNTIMES = Symbol.for("omo.agent-coordination.bound-runtimes.v1");
@@ -575,8 +583,12 @@ function attachAutoReconcile(options) {
 var CARRIER = Symbol.for("omo.agent-coordination.native.v1");
 var BARREL = Symbol.for("omo.senpi-task.senpiBarrel");
 var BASELINES = new Set([
+  "03304163ea786c9ca0313db7dc47e8a7ef51ab82d8917e09ca0c1152aee079b1",
   "36d98c7ab3cc07349b60adc8bc7365a85e7573653ebab574d0114c2571d53dcd",
-  "d41bc807b6f91768db84b7f8f76092107aebf9934888cc749174d88a1c00ac6b"
+  "d41bc807b6f91768db84b7f8f76092107aebf9934888cc749174d88a1c00ac6b",
+  "7dd7ef34e5aed5589ea289826e69b7c6bdde3f02c4164576f758a95d3d3e6872",
+  "34ddbb1488aa72190d416096ef0763895c195d39b8da4cea6c12199d076d87ad",
+  "680aa799cfbc4adee798d3c280d8efe846a30eb9ab0313d8e8af7617126ac481"
 ]);
 var normalize = (id) => id.replace(/^senpi:/, "");
 var birthHooks = new WeakMap;
@@ -1100,8 +1112,7 @@ function createTaskTruth(options) {
     if (rootBranch === null)
       rootBranch = leaf;
     else if (leaf !== rootBranch) {
-      const entries = Reflect.apply(Reflect.get(actual.sessionManager, "getBranch"), actual.sessionManager, []);
-      if (!entries.some((entry) => entry.id === rootBranch)) {
+      if (!branchContains(actual.sessionManager, rootBranch)) {
         rootRef = `coordination:${randomUUID3()}`;
         rootBranch = leaf;
       }
@@ -2775,8 +2786,7 @@ function nativeQuestionTarget(options) {
         return refuse2("context_unavailable");
       if (branchAnchor === undefined)
         branchAnchor = snapshot.branch;
-      const entries = runtime.sessionManager.getBranch();
-      if (branchAnchor !== null && !entries.some((entry) => entry.id === branchAnchor)) {
+      if (branchAnchor !== null && !branchContains(runtime.sessionManager, branchAnchor)) {
         branchAnchor = snapshot.branch;
       }
       return { ok: true, value: {

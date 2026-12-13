@@ -6,7 +6,7 @@ import { attempt, senpi } from "./command.mjs";
 
 // Observe the real native loader boundary, refusing the old live path before
 // ModelConfig.load can migrate it. No provider request is made by this probe.
-const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/core/model-runtime.js").href);
+const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
 const create = ModelRuntime.create;
 ModelRuntime.create = async function (options: any) {
   const modelsPath = fs.realpathSync(options.modelsPath);

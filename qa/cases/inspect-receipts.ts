@@ -32,7 +32,7 @@ export async function inspectCommand(argv: string[], cwd = product, preload?: st
     finished_at: null as string | null, exit_code: null as number | null,
     timeout_ms: 240_000, timed_out: false, source_sha256: inspectHashes(),
     module_sha256: { [bundle]: sha256(bundle),
-      [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js") },
+      [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js") },
     raw_output_path: raw, fixture_identity: "task-4 actual native loader/owner fixtures",
     pid: undefined as number | undefined, error: undefined as string | undefined };
   const save = () => fs.writeFileSync(receiptPath, JSON.stringify(receipt, null, 2) + "\n");

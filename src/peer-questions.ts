@@ -5,6 +5,7 @@ import { LIMITS } from "./contracts.ts";
 import type { AskInput, AskResult, Asks, AskPolicyInput, Depth, EndedBy, IncorporationState,
   RequestReceipt, Result, TargetBinding, TargetRef, TerminalReason, Usage } from "./contracts.ts";
 import type { CapturedRuntime, RuntimeSnapshot } from "./runtime-capture.ts";
+import { branchContains } from "./runtime-capture.ts";
 import type { RuntimeCapture } from "./runtime-capture.ts";
 import type { BridgeResult, EngineBridge } from "./engine-bridge.ts";
 import { peerPolicy, runtimeFacts } from "./task-truth.ts";
@@ -488,8 +489,7 @@ export function nativeQuestionTarget(options: {
       const model = routed?.model ?? snapshot.model;
       if (model.type === "virtual" || model.virtual === true) return refuse("context_unavailable");
       if (branchAnchor === undefined) branchAnchor = snapshot.branch;
-      const entries = runtime!.sessionManager.getBranch();
-      if (branchAnchor !== null && !entries.some((entry: Json) => entry.id === branchAnchor)) {
+      if (branchAnchor !== null && !branchContains(runtime!.sessionManager, branchAnchor)) {
         branchAnchor = snapshot.branch;
       }
       return { ok: true, value: {

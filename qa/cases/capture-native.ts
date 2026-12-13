@@ -113,10 +113,10 @@ async function nativeCase(name: Case, sandbox: string, artifact: string) {
     repair_enabled: false };
   report.sdk_package_override = { root: sdkMetadata,
     metadata_sha256: sha256(path.join(sdkMetadata, "package.json")),
-    actual_sdk_entry: senpi + "/dist/index.js", copied_runtime_code: false };
+    actual_sdk_entry: senpi + "/dist/bundle/index.js", copied_runtime_code: false };
   try {
     manifest = buildAdapter({
-      ...(name === "capture-reload" ? { input: path.join(attempt, "baseline-5140/omo-task.js") } : {}),
+      input: bundle,
       output: path.join(sandbox, "candidate/omo-task.js"),
     });
     process.env.COORDINATION_CANDIDATE_BUNDLE = manifest.output;
@@ -136,7 +136,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string) {
         process_runner: "child-process", host_shard_prewarm: "off",
         default_concurrency: 1, global_concurrency: 1 },
     }));
-    sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
+    sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     assert.equal(path.resolve(sdk.getPackageDir()), path.resolve(sdkMetadata), "SDK_PACKAGE_OVERRIDE_NOT_APPLIED");
     originalBind = sdk.AgentSession.prototype.bindExtensions;
     originalDispose = sdk.AgentSession.prototype.dispose;
@@ -155,8 +155,8 @@ async function nativeCase(name: Case, sandbox: string, artifact: string) {
     assert.deepEqual(loader.getExtensions().errors, [], "CAPTURE_ACTUAL_LOADER_FAILED");
     report.extension.loader_paths = loader.getExtensions().extensions.map((e: any) => e.path);
     assert(report.extension.loader_paths.includes(entry), "PACKAGE_EXTENSION_NOT_LOADED");
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const auth = AuthStorage.inMemory();
     const registry = ModelRegistry.inMemory(auth);
     const root = (await sdk.createAgentSession({
@@ -258,7 +258,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string) {
       bus.once("provider-start", () => resolve());
     }) : undefined;
     const launched = await root.extensionRunner.getToolDefinition("task").execute(randomUUID(), {
-      subagent_type: role, model: "coordination-capture/offline",
+      subagent_type: role,
       prompt: "CAPTURE_FIXTURE_CHILD: Return the isolated capture result.",
       description: "Owned native capture", run_in_background: true,
     }, undefined, undefined, root.extensionRunner.createContext());

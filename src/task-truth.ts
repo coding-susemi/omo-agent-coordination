@@ -4,6 +4,7 @@ import type { Asks, DenialReason, Fact, Peer, Roster, TargetBinding, TargetInspe
 import type { BridgeResult, EngineBridge, EnumerationIssue, OwnedIdentity,
   OwnedSnapshot } from "./engine-bridge.ts";
 import type { CapturedRuntime, LiveSession, RuntimeCapture, RuntimeObservation, RuntimeSnapshot } from "./runtime-capture.ts";
+import { branchContains } from "./runtime-capture.ts";
 
 type Policy = { readonly allowed: boolean; readonly denial_reason?: DenialReason };
 export function peerPolicy(role: string, native: Policy, asks: Asks = "allowed"):
@@ -141,8 +142,7 @@ export function createTaskTruth(options: {
     const leaf = actual.sessionManager.getLeafId();
     if (rootBranch === null) rootBranch = leaf;
     else if (leaf !== rootBranch) {
-      const entries = Reflect.apply(Reflect.get(actual.sessionManager, "getBranch"), actual.sessionManager, []) as { id: string }[];
-      if (!entries.some((entry) => entry.id === rootBranch)) {
+      if (!branchContains(actual.sessionManager, rootBranch)) {
         rootRef = `coordination:${randomUUID()}` as TargetRef;
         rootBranch = leaf;
       }

@@ -71,8 +71,17 @@ const HOOKS = Symbol.for("omo.agent-coordination.capture-hooks.v1");
 // Verified compatible: the AgentSession surfaces captured below (class, sessionId,
 // sessionManager.getLeafId, subscribe, model, modelRuntime, systemPrompt, messages,
 // activitySnapshot, _disposed, bindExtensions, dispose) are unchanged between these builds.
-const SUPPORTED_SENPI = new Set(["2026.10.19", "2026.10.19-2"]);
+const SUPPORTED_SENPI = new Set(["2026.10.19", "2026.10.19-2", "2026.10.21-3", "2026.10.25-2", "2026.11.2-3", "2026.11.19-5", "2026.12.11"]);
 const supportedVersion = (version: string | undefined) => version !== undefined && SUPPORTED_SENPI.has(version);
+
+// New sessions keep message bodies on disk. Membership needs only the branch index.
+export function branchContains(manager: object, id: string): boolean {
+  const match = (entry: { id: string }) => entry.id === id;
+  const has = Reflect.get(manager, "hasBranchEntry");
+  if (typeof has === "function") return has.call(manager, match);
+  const entries = Reflect.apply(Reflect.get(manager, "getBranch"), manager, []);
+  return Array.isArray(entries) && entries.some(match);
+}
 const global = globalThis as unknown as Record<symbol, unknown>;
 const hooks = (global[HOOKS] ??= new WeakMap<Prototype, Hook>()) as WeakMap<Prototype, Hook>;
 // Reload re-evaluates this module and does not call bindExtensions again.

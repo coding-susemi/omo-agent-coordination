@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { attempt, product, priorPreload } from "../command.mjs";
-import { command, hashes } from "../../.omo/evidence/agent-coordination/attempt-20261017-e1/task-6/command.mjs";
+import { commandReceipt as command, sourceHashes as hashes } from "../command.mjs";
 
 export const questionEvidence = path.join(attempt, "task-6");
 export const questionHashes = hashes;
