@@ -41,9 +41,7 @@ function observeSandbox(sandbox: string, bus: EventEmitter) {
   const operations: Json[] = [];
   const originals = {
     writeFileSync: fs.writeFileSync, renameSync: fs.renameSync,
-    openSync: fs.openSync, writeSync: fs.writeSync,
   };
-  const logFds = new Map<number, string>();
   const renameAttempts = new Map<string, number>();
   const taskPath = (file: unknown): file is string => typeof file === "string" &&
     inside(sandbox, file) && /[\\/]tasks[\\/]st_[a-z0-9]+\.json(?:\.\d+\.[a-f0-9]+\.tmp)?$/i.test(file);
@@ -93,28 +91,11 @@ function observeSandbox(sandbox: string, bus: EventEmitter) {
       bus.emit("record-rename", operation);
       return result;
     } catch (error) {
+      bus.emit("rename-error", { ...operation, code: (error as NodeJS.ErrnoException).code });
       operations.push({ ...operation, error: String(error), code: (error as NodeJS.ErrnoException).code });
       throw error;
     }
   }) as typeof fs.renameSync;
-  fs.openSync = ((...args: Parameters<typeof fs.openSync>) => {
-    const fd = Reflect.apply(originals.openSync, fs, args);
-    if (typeof args[0] === "string" && inside(sandbox, args[0]) && /[\\/]logs[\\/].*\.jsonl$/.test(args[0])) {
-      logFds.set(fd, args[0]);
-    }
-    return fd;
-  }) as typeof fs.openSync;
-  fs.writeSync = ((...args: Parameters<typeof fs.writeSync>) => {
-    const result = Reflect.apply(originals.writeSync, fs, args);
-    if (logFds.has(args[0])) {
-      const text = typeof args[1] === "string" ? args[1] : Buffer.from(args[1]).toString();
-      for (const line of text.trim().split("\n")) {
-        const event = parsed(line);
-        bus.emit("native-event", { ...event, task_id: path.basename(logFds.get(args[0])!, ".jsonl") });
-      }
-    }
-    return result;
-  }) as typeof fs.writeSync;
   syncBuiltinESMExports();
   return { operations, restore() { Object.assign(fs, originals); syncBuiltinESMExports(); } };
 }
@@ -170,7 +151,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
         ...(closest ? { state_dir: stateDir } : {}) },
     }));
 
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     type CapturedSession = { sessionId: string; readonly _disposed?: boolean;
       extensionRunner?: { hasHandlers(event: string): boolean; emit(event: unknown): Promise<unknown> };
       getLastAssistantText(): string | undefined;
@@ -244,8 +225,8 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       fallback.installSettingsGuard(sdk.SettingsManager);
       report.installed_mods = { [retryPath]: sha256(retryPath), [fallbackPath]: sha256(fallbackPath) };
     }
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const { AssistantMessageEventStream } = await import(pathToFileURL(
       "C:/Users/USER/.bun/install/global/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js").href);
     const registry = ModelRegistry.inMemory(AuthStorage.inMemory());
@@ -321,7 +302,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
     await dispatch("session_start", { type: "session_start" });
     const call = async (name: string, args: Json) => tools.get(name)!.execute(randomUUID(), args, undefined, undefined, ctx);
     const firstProvider = waitFor(bus, "provider-start", (data) => data.n === 0);
-    const started = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+    const started = await call("task", { subagent_type: "explore",
       prompt: "Return the offline fixture result.", description: "Isolated baseline", run_in_background: true });
     report.spawn = started;
     await firstProvider;
@@ -343,7 +324,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
     assert.equal(baseline.notification.notified_epoch, 0, "BASELINE_NOTIFICATION_EPOCH_MISMATCH");
     assert.equal(baseline.final_response, "native-result-0");
     report.native_barrel = {
-      path: senpi + "/dist/index.js",
+      path: senpi + "/dist/bundle/index.js",
       same_namespace: (globalThis as unknown as Record<symbol, { module?: unknown }>)[
         Symbol.for("omo.senpi-task.senpiBarrel")]?.module === sdk,
     };
@@ -352,7 +333,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       let siblingId: string | undefined;
       if (closest) {
         const siblingProvider = waitFor(bus, "provider-start", (data) => data.n === 1);
-        const sibling = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+        const sibling = await call("task", { subagent_type: "explore",
           prompt: "Return the companion fixture result.", description: "R2 companion", run_in_background: true });
         await siblingProvider;
         siblingId = (sibling as { details: { task_id: string } }).details.task_id;
@@ -391,6 +372,14 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
           },
         });
         report.reader_ready = await ready;
+        // A synchronous retry blocks event-loop delivery, so release on the real sharing violation.
+        bus.on("rename-error", (op) => {
+          if (path.resolve(op.path) === path.resolve(stateDir, "tasks", taskId + ".json") && op.status === "completed" &&
+              op.epoch === 1 && ["EPERM", "EBUSY"].includes(op.code) && reader?.stdin?.writable) {
+            report.terminal_attempt = op;
+            reader.stdin.end("RELEASE\n");
+          }
+        });
       }
       if (releaseCase) {
         const released = waitFor(bus, "record-rename", (operation) =>
@@ -405,11 +394,10 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       if (schedule !== "early") {
         assert.equal(running.status, "running", "SETUP_REVIVAL_NOT_RUNNING");
         const companionTerminal = siblingId === undefined ? undefined : terminal(0, siblingId);
-        const terminalAttempt = readerCase ? waitFor(bus, "native-event", (event) =>
-          event.task_id === taskId && (event.payload as Json | undefined)?.status === "completed") : undefined;
+        const published = readerCase ? terminal(1, taskId) : undefined;
         bus.emit(`release-${runNumber}`);
         if (siblingId !== undefined) bus.emit("release-1");
-        if (terminalAttempt !== undefined) report.terminal_attempt = await terminalAttempt;
+        if (published) await published;
         if (companionTerminal !== undefined) await companionTerminal;
       }
       if (nextTerminal !== undefined) await nextTerminal;
@@ -429,7 +417,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
       if (readerCase) {
         report.retry_observation = observations.operations.filter((operation) =>
           operation.op === "rename" && operation.epoch === 1 && operation.status === "completed");
-        reader!.stdin!.end("RELEASE\n");
+        assert(report.terminal_attempt, "READER_DID_NOT_BLOCK_PUBLICATION");
         report.reader_exit = await readerDone;
         reader = undefined;
         readerDone = undefined;
@@ -444,9 +432,9 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
         await dispatch("agent_end", { type: "agent_end" });
         const laneProvider = waitFor(bus, "provider-start", (data) => data.n === 3);
         const secondLaneProvider = waitFor(bus, "provider-start", (data) => data.n === 4);
-        const lane = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+        const lane = await call("task", { subagent_type: "explore",
           prompt: "Return the lane control.", description: "R2 lane control", run_in_background: true });
-        const secondLane = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+        const secondLane = await call("task", { subagent_type: "explore",
           prompt: "Return the second lane control.", description: "R2 second lane control", run_in_background: true });
         await laneProvider;
         await secondLaneProvider;
@@ -464,7 +452,7 @@ export async function runCase(name: CaseName, schedule = name === "revived-stale
     } else {
       // A second child must actually start under global_concurrency:1 after epoch0 releases its lane.
       const capacityProvider = waitFor(bus, "provider-start", (data) => data.n === 1);
-      const next = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+      const next = await call("task", { subagent_type: "explore",
         prompt: "Return the lane reuse result.", description: "Native capacity control", run_in_background: true });
       report.capacity_spawn = next;
       await capacityProvider;

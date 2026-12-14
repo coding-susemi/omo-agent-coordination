@@ -4,17 +4,11 @@ import { evidence, senpi, omo, bundle, sha256 } from "./command.mjs";
 
 const profile = "C:/Users/USER/.omo-stable-500/home/.omo/agent";
 const paths = [
-  senpi + "/package.json", senpi + "/dist/core/agent-session.js",
-  senpi + "/dist/core/agent-session.d.ts", senpi + "/dist/bundle/cli.js",
-  senpi + "/dist/index.d.ts", senpi + "/dist/core/extensions/runner.js",
-  senpi + "/dist/core/extensions/types.d.ts", senpi + "/dist/core/extensions/eval-handle-host.d.ts",
-  senpi + "/dist/core/extensions/session-control-types.d.ts",
-  senpi + "/dist/core/model-runtime.js", senpi + "/dist/core/model-runtime.d.ts",
-  senpi + "/dist/core/extensions/builtin/compaction/speculative-summary.js",
+  senpi + "/package.json", senpi + "/dist/bundle/index.js", senpi + "/dist/bundle/cli.js",
+  senpi + "/dist/bundle/chunks/chunk-OHI4BNSU.js",
   omo + "/package.json", omo + "/plugin/package.json",
   omo + "/bin/omo.js", omo + "/bin/lib/launcher.js",
   omo + "/plugin/extensions/omo.js", bundle, omo + "/plugin/daemon-launch-spec.json",
-  profile + "/settings.json", profile + "/extensions/omo-compaction-model.ts",
   profile + "/extensions/omo-task-record-publish-retry.js",
   profile + "/task-record-publish-retry/extension.mjs",
   profile + "/task-no-fallback-pkg/package.json",
@@ -24,7 +18,6 @@ const paths = [
 const pkg = JSON.parse(fs.readFileSync(senpi + "/package.json", "utf8"));
 const result = {
   observed_at: new Date().toISOString(),
-  product_absent_before_start: true,
   node: { version: process.versions.bun ? null : process.version, executable: process.versions.bun ? null : process.execPath },
   bun: { version: process.versions.bun ?? "1.4.0", executable: "C:/Users/USER/.bun/bin/bun.exe",
     evidence: "Native export probe records Bun 1.4.0 (34cbb9a40); pins script runs on Node for its distinct Node version." },
@@ -40,7 +33,7 @@ const result = {
   },
   task_bundle: {
     path: bundle, realpath: fs.realpathSync(bundle), sha256: sha256(bundle),
-    resolution: "omo bin/lib/launcher.js:144 --extension <global omo-ai>/plugin -> plugin/package.json pi.extensions -> extensions/omo.js -> #omo-task-runtime -> extensions/omo-task.js",
+    resolution: "omo bin/lib/launcher.js:144 --extension <global omo-ai>/plugin -> plugin/package.json pi.extensions -> extensions/omo.js -> #omo-task-runtime -> extensions/omo-task.js; QA uses a preserved stock copy",
     settings_note: "settings.json loads task-no-fallback-pkg; native omo plugin is launcher-injected, not a settings packages entry",
   },
   files: paths.map((file) => ({ path: file, realpath: fs.realpathSync(file), sha256: sha256(file) })),

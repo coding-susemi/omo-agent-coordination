@@ -56,7 +56,7 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
   global[Symbol.for("coordination.acceptance.counts")] = counts;
   const sessions: any[] = [], clients: CoordinationClient[] = [], labels: string[] = [];
   const activePrompts: Promise<any>[] = [], emitted: Json[] = [];
-  const beforeModules = { [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js") };
+  const beforeModules = { [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js") };
   const report: Json = { case: name, source_sha256: liveHashes(), pid: process.pid, argv: process.argv,
     started_at: new Date().toISOString(), repair_enabled: repairEnabled, passed: false };
   let state: any, manifest: any, stopTerminal = () => {}, processHandle: any, processGate: string | undefined;
@@ -116,11 +116,11 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
       task: { state_dir: path.join(sandbox, "senpi-task"), default_execution_mode: "in-process",
         default_concurrency: 6, global_concurrency: 6, host_shard_prewarm: "off", process_runner: "child-process" },
     });
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const theme = await import(pathToFileURL(senpi + "/dist/modes/interactive/theme/theme.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const theme = globalThis as unknown as Record<symbol, unknown>;
     sdk.initTheme("dark");
-    const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const { AuthStorage, ReadOnlyAuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-IFULCQ74.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const auth = AuthStorage.inMemory();
     const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
       noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
@@ -129,8 +129,8 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
     const real = name === "max-reasoning-nonce" || name === "deep-ask-long";
     let registry: any;
     if (real) {
-      const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/core/model-runtime.js").href);
-      const { InMemoryCodingAgentModelsStore } = await import(pathToFileURL(senpi + "/dist/core/models-store.js").href);
+      const { ModelRuntime } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+      const { InMemoryCodingAgentModelsStore } = await import(pathToFileURL(senpi + "/dist/bundle/chunks/chunk-4VDXGDDW.js").href);
       const modelsStore = new InMemoryCodingAgentModelsStore(), profile = realModelProfile;
       for (const [provider, entry] of Object.entries(JSON.parse(fs.readFileSync(profile + "/models-store.json", "utf8")))) {
         await modelsStore.write(provider, entry);
@@ -177,7 +177,7 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
       ? Promise.resolve(nativeResults.get(`${id}:${epoch}`)) : event(bus, "terminal", row => row.task_id === id && row.notification.run_epoch === epoch);
     const launch = async (label: string, role = "explore") => {
       const started = event(bus, "latch", row => row.label === label); labels.push(label);
-      const launched = await execute("task", { subagent_type: role, model: "coordination-acceptance/offline",
+      const launched = await execute("task", { subagent_type: role,
         prompt: `ACCEPTANCE_HOLD:${label}`, description: `Final integration ${label}`, run_in_background: true });
       const id = launched.details?.task_id; assert(id, JSON.stringify(launched)); await started;
       const row = value(bridge.listOwned()).find((row: any) => row.identity.task_id === id); assert(row);
@@ -203,7 +203,7 @@ export async function nativeAcceptance(name: FinalCase, sandbox: string, artifac
         emitted.push({ ...spec, result: event.result, isError: event.isError, session_id: runtime.sessionId });
         if (name.startsWith("coordination_")) for (const width of [32, 80]) {
           const definition = state.tools.find((tool: any) => tool.name === name);
-          const lines = definition.renderResult(event.result, { expanded: true, isPartial: false }, theme.theme).render(width);
+          const lines = definition.renderResult(event.result, { expanded: true, isPartial: false }, theme[Symbol.for("@earendil-works/pi-coding-agent:theme")]).render(width);
           assert(lines.length && lines.every((line: string) => sdk.visibleWidth(line) <= width));
           const frame = path.join(liveEvidence, "raw-frames", `${path.basename(sandbox)}-${id}-${width}.ansi.txt`);
           fs.mkdirSync(path.dirname(frame), { recursive: true }); fs.writeFileSync(frame, lines.join("\n") + "\n");

@@ -19,6 +19,9 @@ export function installationFixture() {
   }, null, 3) + "\r\n");
   fs.writeFileSync(path.join(agentDir, "settings.json"), settings);
   fs.mkdirSync(path.join(agentDir, "tasks"));
+  // Senpi initializes this migration marker on its first loader run.
+  fs.mkdirSync(path.join(agentDir, "logs"));
+  fs.writeFileSync(path.join(agentDir, "logs", ".fallback-log-v2"), "");
   fs.writeFileSync(path.join(agentDir, "tasks", "unrelated.json"), '{"sentinel":"not mod-owned"}\n');
   return { directory, agentDir, target, settings, original: sha256(target) };
 }
@@ -72,7 +75,7 @@ export async function runInstallCase(name: "install-roundtrip" | "install-drift"
 
 async function nativeLoader(agentDir: string, artifact: string) {
   assert(path.resolve(agentDir).startsWith(path.resolve(task9) + path.sep));
-  const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
+  const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
   const key = Symbol.for("omo.agent-coordination.capture.v1");
   const global = globalThis as any;
   const before = sdk.AgentSession.prototype.bindExtensions;
@@ -99,8 +102,8 @@ async function nativeLoader(agentDir: string, artifact: string) {
     assert.deepEqual(loaded.errors, []);
     const entry = path.join(packageDir, "dist/extension.js");
     assert(loaded.extensions.some((e: any) => path.resolve(e.path) === path.resolve(entry)));
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const auth = AuthStorage.inMemory(), registry = ModelRegistry.inMemory(auth);
     session = (await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, authStorage: auth,
       modelRegistry: registry, sessionManager: sdk.SessionManager.inMemory(cwd) })).session;

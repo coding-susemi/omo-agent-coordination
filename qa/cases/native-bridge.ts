@@ -96,9 +96,9 @@ async function nativeCase(scenario: Scenario, artifact: string): Promise<Json> {
       task: { state_dir: path.join(sandbox, "senpi-task"), default_execution_mode: "in-process",
         default_concurrency: 1, global_concurrency: 1, host_shard_prewarm: "off" },
     }));
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const { AssistantMessageEventStream } = await import(pathToFileURL(
       "C:/Users/USER/.bun/install/global/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js").href);
     const auth = AuthStorage.inMemory();
@@ -222,7 +222,7 @@ async function nativeCase(scenario: Scenario, artifact: string): Promise<Json> {
       const tool = root.extensionRunner.getToolDefinition("task");
       assert(tool, "ACTUAL_REGISTERED_TASK_TOOL_MISSING");
       const launched = await tool.execute(randomUUID(), {
-        subagent_type: "explore", model: "coordination-qa/offline",
+        subagent_type: "explore",
         prompt: "BRIDGE_FIXTURE_TASK: Return the offline result.", description: "Bridge owned proof",
         run_in_background: true,
       }, undefined, undefined, root.extensionRunner.createContext());
@@ -386,7 +386,7 @@ async function nativeCase(scenario: Scenario, artifact: string): Promise<Json> {
     if (scenario === "engine-bridge") {
       queuedProvider = event(bus, "provider-start", (data) => data.n === 1);
       const queued = await first.root.extensionRunner.getToolDefinition("task").execute(randomUUID(), {
-        subagent_type: "explore", model: "coordination-qa/offline",
+        subagent_type: "explore",
         prompt: "BRIDGE_FIXTURE_TASK: Queued snapshot control.", description: "Queued bridge proof",
         run_in_background: true,
       }, undefined, undefined, first.root.extensionRunner.createContext());
@@ -512,7 +512,7 @@ async function nativeCase(scenario: Scenario, artifact: string): Promise<Json> {
     }
     const carrier = (globalThis as unknown as Record<symbol, { moduleListeners: Set<unknown> }>)[
       Symbol.for("omo.agent-coordination.native.v1")];
-    const sdkAgain = await import(pathToFileURL(senpi + "/dist/index.js").href);
+    const sdkAgain = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     report.cleanup = {
       sessions_disposed: [...new Set(sessions)].every((session) => session._disposed === true),
       module_subscriptions: carrier?.moduleListeners.size ?? 0,

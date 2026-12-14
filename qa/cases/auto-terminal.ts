@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { attempt, priorAttempt, product, bundle, senpi, isolatedEnv, sha256 } from "../command.mjs";
 import { buildAdapter, removeAdapter } from "../../scripts/build-adapter.mjs";
 import { getCoordinationBroker } from "../../src/public-api.ts";
-import { hashes } from "../../.omo/evidence/agent-coordination/attempt-20261017-e1/task-8/run.mjs";
+import { sourceHashes as hashes } from "../command.mjs";
 import { commandReceipt } from "./receipts.mjs";
 
 type Json = Record<string, any>;
@@ -112,9 +112,9 @@ async function nativeAuto(scenario: Scenario, sandbox: string, artifact: string)
         default_concurrency: scenario === "protected-waits" ? 1 : 2,
         global_concurrency: scenario === "protected-waits" ? 1 : 2, host_shard_prewarm: "off" },
     }));
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const auth = AuthStorage.inMemory(), registry = ModelRegistry.inMemory(auth);
     const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
       noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
@@ -151,7 +151,7 @@ async function nativeAuto(scenario: Scenario, sandbox: string, artifact: string)
     const launch = async (label: string, wait = true) => {
       labels.push(label);
       const started = wait ? event(bus, "provider-start", (row) => row.label === label) : undefined;
-      const result = await call("task", { subagent_type: "explore", model: "coordination-auto/offline",
+      const result = await call("task", { subagent_type: "explore",
         prompt: `AUTO_NATIVE_GATE:${label}`, description: label, run_in_background: true });
       const id = result.details.task_id; assert(id, JSON.stringify(result));
       if (started) await started;
@@ -187,7 +187,7 @@ async function nativeAuto(scenario: Scenario, sandbox: string, artifact: string)
         .execute(randomUUID(), args, undefined, undefined, foreign.extensionRunner.createContext());
       const foreignStarted = event(bus, "provider-start", (row) => row.label === "foreign");
       labels.push("foreign");
-      const foreignId = (await foreignCall("task", { subagent_type: "explore", model: "coordination-auto/offline",
+      const foreignId = (await foreignCall("task", { subagent_type: "explore",
         prompt: "AUTO_NATIVE_GATE:foreign", description: "Foreign root protected residue", run_in_background: true })).details.task_id;
       assert(foreignId); await foreignStarted;
       const foreignDone = event(bus, "terminal", (row) => row.task_id === foreignId && row.status === "completed");
@@ -250,7 +250,7 @@ async function nativeAuto(scenario: Scenario, sandbox: string, artifact: string)
       };
       let admission: any;
       try {
-        await call("task", { subagent_type: "explore", model: "coordination-auto/offline",
+        await call("task", { subagent_type: "explore",
           prompt: "AUTO_NATIVE_GATE:admission", description: "Native admission rollback", run_in_background: true });
         admission = await rolledBack;
       } finally { sdk.AgentSession.prototype.bindExtensions = originalBind; }

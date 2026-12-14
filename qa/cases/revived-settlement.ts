@@ -29,7 +29,7 @@ export async function settlementCommand(argv: string[], options: {
   const receiptPath = path.join(settlementEvidence, `command-${id}.json`);
   const receipt: Json = { argv, cwd: options.cwd ?? product, started_at: new Date().toISOString(),
     exit_code: null, timeout_ms: options.timeoutMs ?? 55_000, source_sha256: settlementHashes(),
-    module_sha256: { [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js") },
+    module_sha256: { [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js") },
     raw_output_path: raw, fixture_identity: settlementEvidence };
   const save = () => fs.writeFileSync(receiptPath, JSON.stringify(receipt, null, 2) + "\n");
   const fd = fs.openSync(raw, "wx");
@@ -236,9 +236,9 @@ async function nativeSettlement(scenario: Scenario, sandbox: string, artifact: s
       task: { state_dir: path.join(sandbox, "senpi-task"), default_execution_mode: "in-process",
         default_concurrency: 1, global_concurrency: 1, host_shard_prewarm: "off" },
     }));
-    const sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const { AssistantMessageEventStream } = await import(pathToFileURL(
       "C:/Users/USER/.bun/install/global/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js").href);
     const auth = AuthStorage.inMemory(), registry = ModelRegistry.inMemory(auth);
@@ -297,7 +297,7 @@ async function nativeSettlement(scenario: Scenario, sandbox: string, artifact: s
     stopLedger = (globalThis as any)[Symbol.for("omo.task.terminalObservers")].subscribe(({ record }: any) =>
       bus.emit("native-terminal", record));
     const firstProvider = event(bus, "provider-start", (row) => row.n === 0);
-    const started = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+    const started = await call("task", { subagent_type: "explore",
       prompt: "SETTLEMENT_NATIVE_GATE Return the gated result.", description: "Native settlement QA", run_in_background: true });
     const taskId = started.details.task_id; assert(taskId); await firstProvider;
     recordPath = path.join(sandbox, "senpi-task/tasks", `${taskId}.json`);
@@ -386,7 +386,7 @@ async function nativeSettlement(scenario: Scenario, sandbox: string, artifact: s
     report.releases = releases; report.notifications = notifications;
     const reuseRun = calls;
     const freeProvider = event(bus, "provider-start", (row) => row.n === reuseRun);
-    const reused = await call("task", { subagent_type: "explore", model: "coordination-qa/offline",
+    const reused = await call("task", { subagent_type: "explore",
       prompt: "SETTLEMENT_NATIVE_GATE Return the free slot result.", description: "Actual slot reuse", run_in_background: true });
     await freeProvider;
     const reuseId = reused.details.task_id; assert(reuseId);

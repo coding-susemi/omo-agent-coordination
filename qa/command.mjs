@@ -5,14 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const product = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const attempt = path.join(product, ".omo/evidence/agent-coordination/attempt-5138-rebuild-e1");
+export const attempt = process.env.COORDINATION_ATTEMPT_DIR ?? process.env.COORD_ADAPTER_ATTEMPT ?? path.join(product, ".omo/evidence/agent-coordination/attempt-51107");
 export const priorAttempt = path.join(product, ".omo/evidence/agent-coordination/attempt-20261017-e1");
 export const evidence = path.join(attempt, "task-1");
 export const senpi = "C:/Users/USER/.bun/install/global/node_modules/@code-yeongyu/senpi";
 export const omo = "C:/Users/USER/.bun/install/global/node_modules/omo-ai";
 export const installedBundle = path.join(omo, "plugin/extensions/omo-task.js");
 // QA always builds from preserved baseline bytes, even after the live carrier is installed.
-export const bundle = path.join(attempt, "baseline-5140/omo-task.js");
+export const bundle = process.env.COORD_STOCK_BUNDLE ?? "C:/Users/USER/.omo-stable-500/staging/memory-rollback-5.1.107-r1/package/coordination-stock-51107/omo-task.js";
 export const sha256 = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 export function priorPreload(relative, outputRelative = relative) {
   const source = path.join(priorAttempt, relative);
@@ -58,16 +58,21 @@ export function isolatedEnv(sandbox) {
   const powershell = path.join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0");
   env[pathKey] = `C:/Users/USER/.bun/bin;C:/Users/USER/.bun/install/global/node_modules/.bin;${powershell};${env[pathKey] ?? ""}`;
   env.COORDINATION_ATTEMPT_DIR = attempt;
+  env.COORD_ADAPTER_ATTEMPT = attempt;
+  env.COORD_STOCK_BUNDLE = bundle;
+  for (const name of ["NODE_COMPILE_CACHE", "BUN_RUNTIME_TRANSPILER_CACHE_PATH"]) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
   return env;
 }
 
 /**
  * @param {string[]} argv
- * @param {{cwd?: string, timeoutMs?: number,
+ * @param {{cwd?: string, timeoutMs?: number, env?: Record<string, string>,
  * onStdout?: (data: Buffer) => void,
  * onSpawn?: (child: import("node:child_process").ChildProcess) => void}} options
  */
-export async function command(argv, { cwd = product, timeoutMs = 120_000, onStdout, onSpawn } = {}) {
+export async function commandReceipt(argv, { cwd = product, timeoutMs = 120_000, env, onStdout, onSpawn } = {}) {
   fs.mkdirSync(evidence, { recursive: true });
   const id = `${new Date().toISOString().replaceAll(/[:.]/g, "-")}-${process.pid}`;
   const receiptPath = path.join(evidence, `command-${id}.json`);
@@ -75,7 +80,7 @@ export async function command(argv, { cwd = product, timeoutMs = 120_000, onStdo
   const receipt = {
     argv, cwd, start_time: new Date().toISOString(), end_time: null, exit_code: null,
     timeout_ms: timeoutMs, source_sha256: sourceHashes(),
-    module_sha256: { [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js") },
+    module_sha256: { [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js") },
     raw_output_path: raw, fixture_identity: path.relative(product, evidence), status: "running",
   };
   const resolved = argv[0] === "bun" ? ["C:/Users/USER/.bun/bin/bun.exe", ...argv.slice(1)]
@@ -85,7 +90,7 @@ export async function command(argv, { cwd = product, timeoutMs = 120_000, onStdo
   save();
   const fd = fs.openSync(raw, "wx");
   const child = spawn(resolved[0], resolved.slice(1), {
-    cwd, env: isolatedEnv(path.join(attempt, "commands", id)),
+    cwd, env: { ...isolatedEnv(path.join(attempt, "commands", id)), ...env },
     windowsHide: true, stdio: [onSpawn ? "pipe" : "ignore", "pipe", "pipe"],
   });
   receipt.pid = child.pid;
@@ -111,7 +116,12 @@ export async function command(argv, { cwd = product, timeoutMs = 120_000, onStdo
   receipt.status = "finished";
   save();
   console.log(JSON.stringify({ receipt: receiptPath, exit_code: code }));
-  return code;
+  return { exit: code, receiptPath };
+}
+
+/** @param {string[]} argv @param {Parameters<typeof commandReceipt>[1]} options */
+export async function command(argv, options = {}) {
+  return (await commandReceipt(argv, options)).exit;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,0 +1,13 @@
+{
+  "senpi": "2026.10.25-2",
+  "files": [
+    {
+      "path": "C:/Users/USER/orca/projects/piomo-agent-coordination-mod/qa/fixtures/baseline-5148/sdk/agent-session.js",
+      "sha256": "7275ef36a6e5368eaea0d507644208c406f83bfaee2004984b9f94ac348ecc02"
+    },
+    {
+      "path": "C:/Users/USER/orca/projects/piomo-agent-coordination-mod/qa/fixtures/baseline-5148/sdk/agent-session.d.ts",
+      "sha256": "b648025d912dde86003b072570f52c373c5f2481dc34c57dfb86925995550c3e"
+    }
+  ]
+}

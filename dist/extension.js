@@ -4,8 +4,16 @@ var __require = /* @__PURE__ */ createRequire(import.meta.url);
 // src/runtime-capture.ts
 import { createHash, randomUUID } from "node:crypto";
 var HOOKS = Symbol.for("omo.agent-coordination.capture-hooks.v1");
-var SUPPORTED_SENPI = new Set(["2026.10.19", "2026.10.19-2"]);
+var SUPPORTED_SENPI = new Set(["2026.10.19", "2026.10.19-2", "2026.10.21-3", "2026.10.25-2", "2026.11.2-3", "2026.11.19-5", "2026.12.11"]);
 var supportedVersion = (version) => version !== undefined && SUPPORTED_SENPI.has(version);
+function branchContains(manager, id) {
+  const match = (entry) => entry.id === id;
+  const has = Reflect.get(manager, "hasBranchEntry");
+  if (typeof has === "function")
+    return has.call(manager, match);
+  const entries = Reflect.apply(Reflect.get(manager, "getBranch"), manager, []);
+  return Array.isArray(entries) && entries.some(match);
+}
 var global = globalThis;
 var hooks = global[HOOKS] ??= new WeakMap;
 var BOUND_RUNTIMES = Symbol.for("omo.agent-coordination.bound-runtimes.v1");
@@ -65,6 +73,27 @@ function createRuntimeCapture(options) {
           return false;
         const actual = ref.deref();
         return !closed && !!actual && !actual._disposed && !!actual.model;
+      },
+      observe() {
+        if (disposed)
+          return { ok: false, reason: "stale_generation" };
+        if (refusal)
+          return { ok: false, reason: "unsupported_runtime", connection: refusal };
+        const actual = ref.deref();
+        if (closed || !actual || actual._disposed)
+          return { ok: false, reason: "target_not_live" };
+        if (!actual.model)
+          return { ok: false, reason: "unsupported_runtime", connection: "model_unavailable" };
+        return { ok: true, value: {
+          session_id: actual.sessionId,
+          runtime_instance_id: instance,
+          generation: options.generation,
+          branch: actual.sessionManager.getLeafId(),
+          revision,
+          observed_at: new Date().toISOString(),
+          messages: actual.messages,
+          activity: { ...actual.activitySnapshot }
+        } };
       },
       read() {
         if (disposed)
@@ -554,8 +583,12 @@ function attachAutoReconcile(options) {
 var CARRIER = Symbol.for("omo.agent-coordination.native.v1");
 var BARREL = Symbol.for("omo.senpi-task.senpiBarrel");
 var BASELINES = new Set([
+  "03304163ea786c9ca0313db7dc47e8a7ef51ab82d8917e09ca0c1152aee079b1",
   "36d98c7ab3cc07349b60adc8bc7365a85e7573653ebab574d0114c2571d53dcd",
-  "d41bc807b6f91768db84b7f8f76092107aebf9934888cc749174d88a1c00ac6b"
+  "d41bc807b6f91768db84b7f8f76092107aebf9934888cc749174d88a1c00ac6b",
+  "7dd7ef34e5aed5589ea289826e69b7c6bdde3f02c4164576f758a95d3d3e6872",
+  "34ddbb1488aa72190d416096ef0763895c195d39b8da4cea6c12199d076d87ad",
+  "680aa799cfbc4adee798d3c280d8efe846a30eb9ab0313d8e8af7617126ac481"
 ]);
 var normalize = (id) => id.replace(/^senpi:/, "");
 var birthHooks = new WeakMap;
@@ -1065,9 +1098,30 @@ function createTaskTruth(options) {
   let readRemote;
   const remoteObservations = new Map;
   const remoteChanges = new Map;
+  const currentRoot = () => {
+    if (disposed || options.capture.generation !== options.generation)
+      return { ok: false, reason: "stale_generation" };
+    const actual = root?.deref();
+    if (!actual || options.owner.runtime() !== actual || actual.sessionId !== session) {
+      return { ok: false, reason: "scope_denied" };
+    }
+    return { ok: true, value: actual };
+  };
+  const syncRootBranch = (actual) => {
+    const leaf = actual.sessionManager.getLeafId();
+    if (rootBranch === null)
+      rootBranch = leaf;
+    else if (leaf !== rootBranch) {
+      if (!branchContains(actual.sessionManager, rootBranch)) {
+        rootRef = `coordination:${randomUUID3()}`;
+        rootBranch = leaf;
+      }
+    }
+    return leaf;
+  };
   const rootInspection = () => {
-    const read = options.owner.read();
-    const runtime = read.ok ? read.value : null;
+    const observed = options.owner.observe();
+    const runtime = observed.ok ? observed.value : null;
     const at = runtime?.observed_at ?? new Date().toISOString();
     const unknown = () => fact("unknown", "root has no native task record", at);
     return {
@@ -1126,9 +1180,9 @@ function createTaskTruth(options) {
         continue;
       if (!options.capture.bindOwned(options.bridge, ref, capture).ok)
         continue;
-      const read = capture.read();
-      if (read.ok)
-        runtime = read.value;
+      const observed = capture.observe();
+      if (observed.ok)
+        runtime = observed.value;
       break;
     }
     const fresh = options.bridge.inspectOwned(ref);
@@ -1143,22 +1197,10 @@ function createTaskTruth(options) {
     return projectTask(fresh.value, runtime, runtime ? true : fresh.value.residency === "rpc_detached" ? false : "unknown", options.asks?.(ref));
   };
   const refresh = () => {
-    if (disposed || options.capture.generation !== options.generation)
-      return { ok: false, reason: "stale_generation" };
-    const actual = root?.deref();
-    if (!actual || options.owner.runtime() !== actual || actual.sessionId !== session) {
-      return { ok: false, reason: "scope_denied" };
-    }
-    const leaf = actual.sessionManager.getLeafId();
-    if (rootBranch === null)
-      rootBranch = leaf;
-    else if (leaf !== rootBranch) {
-      const entries = Reflect.apply(Reflect.get(actual.sessionManager, "getBranch"), actual.sessionManager, []);
-      if (!entries.some((entry) => entry.id === rootBranch)) {
-        rootRef = `coordination:${randomUUID3()}`;
-        rootBranch = leaf;
-      }
-    }
+    const rootNow = currentRoot();
+    if (!rootNow.ok)
+      return rootNow;
+    syncRootBranch(rootNow.value);
     const listed = options.bridge.listOwned();
     if (!listed.ok)
       return listed;
@@ -1278,6 +1320,12 @@ function createTaskTruth(options) {
         return { ok: true, value: rootInspection() };
       const snapshot = options.bridge.inspectOwned(target);
       return snapshot.ok ? { ok: true, value: project(snapshot.value) } : snapshot;
+    },
+    rootFacts() {
+      const current = currentRoot();
+      if (!current.ok)
+        return current;
+      return { ok: true, value: { target_ref: rootRef, branch: syncRootBranch(current.value) } };
     },
     peers() {
       const tree = refresh();
@@ -2738,8 +2786,7 @@ function nativeQuestionTarget(options) {
         return refuse2("context_unavailable");
       if (branchAnchor === undefined)
         branchAnchor = snapshot.branch;
-      const entries = runtime.sessionManager.getBranch();
-      if (branchAnchor !== null && !entries.some((entry) => entry.id === branchAnchor)) {
+      if (branchAnchor !== null && !branchContains(runtime.sessionManager, branchAnchor)) {
         branchAnchor = snapshot.branch;
       }
       return { ok: true, value: {
@@ -3537,26 +3584,23 @@ function createOwnedQuestions(options) {
     return observation(actual.value.binding, observed.value);
   });
   const rootBinding = () => {
-    const peers = options.truth.peers(), read = options.owner.read();
-    if (!runtime || !peers.ok || !read.ok)
+    const facts = options.truth.rootFacts();
+    if (!runtime || !facts.ok || !options.owner.alive())
       return refuse2("stale_generation");
-    const root = peers.value.peers.find((peer) => peer.role === "root");
-    if (!root)
-      return refuse2("unsupported_runtime");
     const carrier2 = globalThis[Symbol.for("omo.agent-coordination.native.v1")];
     const engine = carrier2?.contexts.get(runtime.sessionManager)?.deref();
     if (!engine)
       return refuse2("unsupported_runtime");
     return { ok: true, value: {
       kind: "root",
-      target_ref: root.target_ref,
+      target_ref: facts.value.target_ref,
       owner_session_id: runtime.sessionId,
       owner_root_id: engine.ancestry?.rootSessionId ?? runtime.sessionId,
       canonical_session_id: runtime.sessionId,
       session_id: runtime.sessionId.replace(/^senpi:/, ""),
       runtime_instance_id: options.owner.runtime_instance_id,
       generation: options.capture.generation,
-      branch: read.value.branch ?? `session:${runtime.sessionId}`
+      branch: facts.value.branch ?? `session:${runtime.sessionId}`
     } };
   };
   const binding = (ref) => {

@@ -31,7 +31,7 @@ export async function runCommand(argv: string[], label: string, extra: Record<st
   const receipt: Record<string, any> = { argv, resolved_argv: resolved, started_at: new Date().toISOString(),
     finished_at: null, exit_code: null, cwd: product, timeout_ms: 55_000,
     source_sha256: hashes(), module_sha256: {
-      [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js"),
+      [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js"),
     }, raw_output_path: raw, fixture_identity: id };
   const fd = fs.openSync(raw, "wx");
   const child = spawn(resolved[0]!, resolved.slice(1), { cwd: product, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });

@@ -32,7 +32,7 @@ export async function channelCommand(argv: string[], timeoutMs = 120_000) {
     argv, resolved_argv: resolved, cwd: product, start_time: new Date().toISOString(),
     end_time: null as string | null, exit_code: null as number | null, timeout_ms: timeoutMs,
     source_sha256: channelHashes(), module_sha256: {
-      [bundle]: sha256(bundle), [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js"),
+      [bundle]: sha256(bundle), [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js"),
     }, raw_output_path: raw, fixture_identity: path.relative(product, channelEvidence),
     pid: undefined as number | undefined, timed_out: false, error: undefined as string | undefined,
   };

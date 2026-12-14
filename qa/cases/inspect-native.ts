@@ -80,7 +80,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
   global[Symbol.for("coordination.inspect.qa.bus")] = bus;
   const report: Json = { case: name, sandbox, artifact, started_at: new Date().toISOString(),
     source_sha256: inspectHashes(), module_sha256_before: { [bundle]: sha256(bundle),
-      [senpi + "/dist/core/agent-session.js"]: sha256(senpi + "/dist/core/agent-session.js") },
+      [senpi + "/dist/bundle/index.js"]: sha256(senpi + "/dist/bundle/index.js") },
     fixture_identity: "actual DefaultResourceLoader + AgentSession + registered native task + coordination_inspect",
     repair_enabled: false };
   let state: CaptureExtensionState | undefined;
@@ -111,6 +111,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
     }
     fs.writeFileSync(path.join(cwd, ".omo/omo.json"), JSON.stringify({
       agents: {
+        explore: { model: "coordination-inspect/offline" },
         oracle: { description: "Isolated readonly oracle fixture", prompt: "Return the native result.",
           model: "coordination-inspect/offline", tools: { edit: false, write: false, bash: false } },
         "inspect-worker": { description: "Owned inspection worker", prompt: "Return the native result.",
@@ -125,7 +126,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
         default_concurrency: 8, global_concurrency: 8, max_depth: 2, host_shard_prewarm: "off",
         process_runner: "child-process" },
     }));
-    sdk = await import(pathToFileURL(senpi + "/dist/index.js").href);
+    sdk = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     originalBind = sdk.AgentSession.prototype.bindExtensions;
     originalDispose = sdk.AgentSession.prototype.dispose;
     const loader = new sdk.DefaultResourceLoader({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
@@ -136,8 +137,8 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
       }) });
     await loader.reload();
     assert.deepEqual(loader.getExtensions().errors, [], "REAL_INSPECT_LOADER_FAILED");
-    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/core/auth-storage.js").href);
-    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/core/model-registry.js").href);
+    const { AuthStorage } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
+    const { ModelRegistry } = await import(pathToFileURL(senpi + "/dist/bundle/index.js").href);
     const auth = AuthStorage.inMemory();
     const registry = ModelRegistry.inMemory(auth);
     root = (await sdk.createAgentSession({ cwd, agentDir: env.OMO_CODING_AGENT_DIR,
@@ -179,7 +180,7 @@ async function nativeCase(name: Case, sandbox: string, artifact: string): Promis
       const task = parent.extensionRunner.getToolDefinition("task");
       assert(task, "ACTUAL_REGISTERED_TASK_MISSING");
       const result = await task.execute(randomUUID(), { subagent_type: role,
-        model: "coordination-inspect/offline", prompt: `INSPECT_NATIVE_GATE:${label} Return the isolated native result.`,
+        prompt: `INSPECT_NATIVE_GATE:${label} Return the isolated native result.`,
         description: label, run_in_background: true }, undefined, undefined, parent.extensionRunner.createContext());
       assert(result.details.task_id, JSON.stringify(result));
       await provider;

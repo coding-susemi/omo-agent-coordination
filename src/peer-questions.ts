@@ -5,6 +5,7 @@ import { LIMITS } from "./contracts.ts";
 import type { AskInput, AskResult, Asks, AskPolicyInput, Depth, EndedBy, IncorporationState,
   RequestReceipt, Result, TargetBinding, TargetRef, TerminalReason, Usage } from "./contracts.ts";
 import type { CapturedRuntime, RuntimeSnapshot } from "./runtime-capture.ts";
+import { branchContains } from "./runtime-capture.ts";
 import type { RuntimeCapture } from "./runtime-capture.ts";
 import type { BridgeResult, EngineBridge } from "./engine-bridge.ts";
 import { peerPolicy, runtimeFacts } from "./task-truth.ts";
@@ -488,8 +489,7 @@ export function nativeQuestionTarget(options: {
       const model = routed?.model ?? snapshot.model;
       if (model.type === "virtual" || model.virtual === true) return refuse("context_unavailable");
       if (branchAnchor === undefined) branchAnchor = snapshot.branch;
-      const entries = runtime!.sessionManager.getBranch();
-      if (branchAnchor !== null && !entries.some((entry: Json) => entry.id === branchAnchor)) {
+      if (branchAnchor !== null && !branchContains(runtime!.sessionManager, branchAnchor)) {
         branchAnchor = snapshot.branch;
       }
       return { ok: true, value: {
@@ -1130,18 +1130,16 @@ export function createOwnedQuestions(options: {
     return observation(actual.value.binding, observed.value);
   });
   const rootBinding = (): Result<TargetBinding> => {
-    const peers = options.truth.peers(), read = options.owner.read();
-    if (!runtime || !peers.ok || !read.ok) return refuse("stale_generation");
-    const root = peers.value.peers.find((peer) => peer.role === "root");
-    if (!root) return refuse("unsupported_runtime");
+    const facts = options.truth.rootFacts();
+    if (!runtime || !facts.ok || !options.owner.alive()) return refuse("stale_generation");
     const carrier = (globalThis as Json)[Symbol.for("omo.agent-coordination.native.v1") as any];
     const engine = carrier?.contexts.get(runtime.sessionManager)?.deref();
     if (!engine) return refuse("unsupported_runtime");
-    return { ok: true, value: { kind: "root", target_ref: root.target_ref,
+    return { ok: true, value: { kind: "root", target_ref: facts.value.target_ref,
       owner_session_id: runtime.sessionId, owner_root_id: engine.ancestry?.rootSessionId ?? runtime.sessionId,
       canonical_session_id: runtime.sessionId, session_id: runtime.sessionId.replace(/^senpi:/, ""),
       runtime_instance_id: options.owner.runtime_instance_id, generation: options.capture.generation,
-      branch: read.value.branch ?? `session:${runtime.sessionId}` } };
+      branch: facts.value.branch ?? `session:${runtime.sessionId}` } };
   };
   const binding = (ref: TargetRef): Result<{ binding: TargetBinding; capture?: CapturedRuntime }> => {
     if (disposed) return refuse("stale_generation");
