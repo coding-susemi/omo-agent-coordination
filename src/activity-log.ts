@@ -55,10 +55,16 @@ export function appendActivity(agentDir: string | undefined, event: ActivityEven
   try {
     if (typeof agentDir !== "string" || !agentDir) return false;
     const file = activityPath(agentDir);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    // The rotation check also establishes that the parent exists. Keep each append synchronous:
+    // its return value acknowledges this event, including the final one before process exit.
     try {
-      if (fs.statSync(file).size > ACTIVITY_MAX_BYTES) fs.renameSync(file, file + ".1");
-    } catch { /* missing file or a concurrent rotation: append below starts/continues a file */ }
+      const current = fs.statSync(file, { throwIfNoEntry: false });
+      if (!current) fs.mkdirSync(path.dirname(file), { recursive: true });
+      if (current && current.size > ACTIVITY_MAX_BYTES) fs.renameSync(file, file + ".1");
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error)) throw error;
+      // Metadata can be unavailable even on an appendable file. The write decides success.
+    }
     fs.appendFileSync(file, JSON.stringify(activityLine(event, event.at ? new Date(event.at) : new Date())) + "\n");
     return true;
   } catch { return false; }

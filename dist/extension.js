@@ -388,11 +388,16 @@ function appendActivity(agentDir, event) {
     if (typeof agentDir !== "string" || !agentDir)
       return false;
     const file = activityPath(agentDir);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
     try {
-      if (fs.statSync(file).size > ACTIVITY_MAX_BYTES)
+      const current = fs.statSync(file, { throwIfNoEntry: false });
+      if (!current)
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+      if (current && current.size > ACTIVITY_MAX_BYTES)
         fs.renameSync(file, file + ".1");
-    } catch {}
+    } catch (error) {
+      if (!(error instanceof Error && ("code" in error)))
+        throw error;
+    }
     fs.appendFileSync(file, JSON.stringify(activityLine(event, event.at ? new Date(event.at) : new Date)) + `
 `);
     return true;
